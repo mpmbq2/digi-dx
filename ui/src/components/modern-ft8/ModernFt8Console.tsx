@@ -571,15 +571,15 @@ export function ModernFt8Console({ daemon, radio, onNavigateSetup }: Props) {
         >
           <h2 class="mft8-panel-title">No Transceiver Configured</h2>
           <p style={{ color: "var(--mft8-text-secondary)", margin: 0 }}>
-            Add a USB CAT transceiver or a Hamlib Dummy Rig (-m 1) in Hardware &amp;
-            Setup to operate the Modern FT8 UI console.
+            Add a USB CAT transceiver or a Hamlib Dummy Rig (-m 1) on the
+            Transceivers splash screen to operate the FT8 / FT4 console.
           </p>
           <button
             type="button"
             class="mft8-btn mft8-btn-primary"
             onClick={onNavigateSetup}
           >
-            ← Open Hardware &amp; Setup
+            ← Open Transceivers
           </button>
         </div>
       </div>

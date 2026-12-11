@@ -35,10 +35,11 @@ export function PreflightPanel({ report, onRefresh }: Props) {
     <section class="panel" aria-label="Startup Preflight Dependency Checks">
       <div class="panel-header">
         <div>
-          <h2>Startup Preflight &amp; Dependency Health</h2>
-          <p class="muted">
+          <p class="panel-kicker">Dependency Checks</p>
+          <h2>Startup Preflight</h2>
+          <p class="muted mono" style={{ fontSize: "0.75rem" }}>
             {report
-              ? `Platform: ${report.platform.os}/${report.platform.arch} · Checked ${report.checked_at_utc}`
+              ? `${report.platform.os}/${report.platform.arch} · Checked ${report.checked_at_utc}`
               : "Loading preflight checks..."}
           </p>
         </div>
@@ -56,13 +57,21 @@ export function PreflightPanel({ report, onRefresh }: Props) {
               {report.overall_status.replaceAll("_", " ").toUpperCase()}
             </span>
           )}
+          <a
+            class="btn btn-secondary btn-sm"
+            href="/api/v1/preflight"
+            target="_blank"
+            rel="noreferrer"
+          >
+            JSON
+          </a>
           <button
-            class="btn btn-secondary"
+            class="btn btn-secondary btn-sm"
             type="button"
             disabled={refreshing}
             onClick={() => void handleRefresh()}
           >
-            {refreshing ? "Checking..." : "Re-run Preflight"}
+            {refreshing ? "Checking..." : "Re-run"}
           </button>
         </div>
       </div>

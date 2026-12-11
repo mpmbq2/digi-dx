@@ -21,6 +21,8 @@ interface Props {
   ) => Promise<CommandAck>;
   onRefresh: (demo: boolean, band?: string) => Promise<void>;
   onRefreshQrz: () => Promise<void>;
+  onBack?: () => void;
+  backLabel?: string;
 }
 
 const BAND_FILTERS = [
@@ -73,6 +75,8 @@ export function LogbookPanel({
   onSendCommand,
   onRefresh,
   onRefreshQrz,
+  onBack,
+  backLabel,
 }: Props) {
   const [showDemo, setShowDemo] = useState(false);
   const [bandFilter, setBandFilter] = useState("");
@@ -268,12 +272,23 @@ export function LogbookPanel({
     <section class="panel" aria-label="QSO Logbook and ADIF Export">
       <div class="panel-header">
         <div>
-          <h2>FT8 Logbook, QRZ Sync &amp; ADIF 3.1.4 Export</h2>
+          <p class="panel-kicker">QSO Archive</p>
+          <h2>Station Logbook, QRZ Sync &amp; ADIF 3.1.4 Export</h2>
           <p class="muted">
             ADIF export and QRZ sync read exclusively from `qso_log` and strictly exclude simulated `demo_qso_log` records.
           </p>
         </div>
         <div class="panel-actions">
+          {onBack && (
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-testid="logbook-back-btn"
+              onClick={onBack}
+            >
+              {backLabel ?? "← Back"}
+            </button>
+          )}
           <button
             type="button"
             class={`btn btn-sm ${!showDemo ? "btn-primary" : "btn-secondary"}`}
@@ -530,6 +545,7 @@ export function LogbookPanel({
               <th>Their Call</th>
               <th>Grid</th>
               <th>Band</th>
+              <th>Mode</th>
               <th>Freq MHz</th>
               <th>AF</th>
               <th>RST S / R</th>
@@ -540,7 +556,7 @@ export function LogbookPanel({
           <tbody>
             {items.length === 0 ? (
               <tr>
-                <td colspan={showDemo ? 9 : 10} class="muted">
+                <td colspan={showDemo ? 10 : 11} class="muted">
                   No {showDemo ? "demo " : ""}QSOs logged yet.
                 </td>
               </tr>
@@ -555,6 +571,9 @@ export function LogbookPanel({
                   <td>{q.their_call}</td>
                   <td>{q.their_grid ?? "—"}</td>
                   <td>{q.band ?? "—"}</td>
+                  <td>
+                    <span class="badge badge-info">{q.mode}</span>
+                  </td>
                   <td>
                     {q.dial_freq_hz
                       ? (q.dial_freq_hz / 1_000_000).toFixed(6)

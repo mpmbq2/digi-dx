@@ -24,10 +24,16 @@ function findBrowserExecutable() {
       }
     }
   }
-  for (const sysBin of ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]) {
+  for (const sysBin of [
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ]) {
     if (fs.existsSync(sysBin)) return sysBin;
   }
-  throw new Error("No Chromium / Google Chrome executable found for Playwright smoke test");
+  throw new Error(
+    "No Chromium / Google Chrome executable found for Playwright smoke test"
+  );
 }
 
 async function waitForHealth(baseUrl, timeoutMs = 15000) {
@@ -41,7 +47,9 @@ async function waitForHealth(baseUrl, timeoutMs = 15000) {
     }
     await new Promise((r) => setTimeout(r, 150));
   }
-  throw new Error(`Daemon at ${baseUrl} did not become healthy within ${timeoutMs}ms`);
+  throw new Error(
+    `Daemon at ${baseUrl} did not become healthy within ${timeoutMs}ms`
+  );
 }
 
 async function main() {
@@ -50,7 +58,9 @@ async function main() {
     ? path.resolve(process.env.DIGI_DX_BIN)
     : path.join(repoRoot, "target", "release", "digi-dx");
   if (!fs.existsSync(binPath)) {
-    throw new Error(`Binary not found at ${binPath}; run 'make build' (or set DIGI_DX_BIN)`);
+    throw new Error(
+      `Binary not found at ${binPath}; run 'make build' (or set DIGI_DX_BIN)`
+    );
   }
 
   const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), "digi-dx-pw-"));
@@ -67,8 +77,12 @@ async function main() {
   );
 
   let daemonLogs = "";
-  daemonProc.stdout.on("data", (d) => { daemonLogs += d.toString(); });
-  daemonProc.stderr.on("data", (d) => { daemonLogs += d.toString(); });
+  daemonProc.stdout.on("data", (d) => {
+    daemonLogs += d.toString();
+  });
+  daemonProc.stderr.on("data", (d) => {
+    daemonLogs += d.toString();
+  });
 
   let browser;
   try {
@@ -82,7 +96,9 @@ async function main() {
       args: ["--no-sandbox", "--disable-dev-shm-usage"],
     });
 
-    const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+    const page = await browser.newPage({
+      viewport: { width: 1360, height: 900 },
+    });
     const consoleErrors = [];
     const pageErrors = [];
     page.on("console", (msg) => {
@@ -92,147 +108,132 @@ async function main() {
       pageErrors.push(err.message);
     });
 
-    // 1. Lands on Hardware & Setup splash screen
+    // 1. Lands on Radio Fleet Splash screen & inspect Station/System drawer tabs
     await page.goto(baseUrl, { waitUntil: "networkidle" });
     await page.waitForSelector('[data-testid="setup-splash"]');
 
-    // 2. Add Dummy Rig (-m 1), wait for READY, and click into Tab 1 (Radio Info & Controls)
+    await page.click('[data-testid="open-station-drawer"]');
+    await page.waitForSelector('[data-testid="station-system-drawer"]');
+    await page.waitForSelector('[data-testid="station-callsign-input"]');
+    await page.click('[data-testid="drawer-tab-diagnostics"]');
+    await page.waitForSelector('[aria-label="Daemon System Health"]');
+    await page.click('[data-testid="drawer-tab-hardware"]');
+    await page.waitForSelector('[aria-label="Audio Interfaces Inventory"]');
+    await page.click('[data-testid="station-system-drawer-close"]');
+    await page.waitForSelector('[data-testid="station-system-drawer"]', {
+      state: "detached",
+    });
+
+    // 2. Add Dummy Rig (-m 1), wait for READY, click card into Radio Config Hub
     await page.click('[data-testid="add-dummy-btn"]');
-    await page.waitForSelector('[data-testid^="open-radio-info-"]', { timeout: 10000 });
-    await page.waitForFunction(() => {
-      const card = document.querySelector('[data-testid^="radio-card-"]');
-      return card && card.textContent && card.textContent.includes("READY");
-    }, { timeout: 10000 });
+    await page.waitForSelector('[data-testid^="open-radio-config-"]', {
+      timeout: 10000,
+    });
+    await page.waitForFunction(
+      () => {
+        const card = document.querySelector('[data-testid^="radio-card-"]');
+        return card && card.textContent && card.textContent.includes("READY");
+      },
+      { timeout: 10000 }
+    );
 
-    await page.click('[data-testid^="open-radio-info-"]');
-    await page.waitForSelector('[data-testid="radio-info-panel"]');
+    await page.click('[data-testid^="open-radio-config-"]');
+    await page.waitForSelector('[data-testid="radio-config-page"]');
+    assert.match(page.url(), /#\/radio\/[^/]+$/);
 
-    // Verify dynamic Hamlib controls rendered and toggle TUNER
-    await page.waitForSelector('[data-testid="func-toggle-TUNER"]', { timeout: 10000 });
+    // 3. Verify Mode Launcher + FT8 mode card, toggle TUNER in Rig Controls, inspect Hardware & Profile tab
+    await page.waitForSelector('[data-testid="mode-launcher"]');
+    await page.waitForSelector('[data-testid="mode-card-ft8"]');
+    await page.waitForSelector('[data-testid="func-toggle-TUNER"]', {
+      timeout: 10000,
+    });
     await page.click('[data-testid="func-toggle-TUNER"]');
-    await page.waitForFunction(() => {
-      const btn = document.querySelector('[data-testid="func-toggle-TUNER"]');
-      return btn && btn.textContent && btn.textContent.includes("ON");
-    }, { timeout: 5000 });
+    await page.waitForFunction(
+      () => {
+        const btn = document.querySelector('[data-testid="func-toggle-TUNER"]');
+        return btn && btn.textContent && btn.textContent.includes("ON");
+      },
+      { timeout: 5000 }
+    );
 
-    // 3. Switch to Tab 2: FT8 Operation and verify 2/3 Waterfall + 1/3 Live Decodes layout
-    await page.click('[data-testid="tab-radio-ft8"]');
-    await page.waitForSelector('[data-testid="slot-countdown"]');
-    await page.waitForSelector('[data-testid="channel-roster-panel"]');
+    await page.click('[data-testid="radio-tab-hardware"]');
+    await page.waitForSelector('[data-testid="edit-radio-form"]');
+    await page.waitForSelector('[data-testid="radio-test-cat"]');
+    await page.click('[data-testid="radio-tab-controls"]');
+    await page.waitForSelector('[data-testid="radio-controls-pane"]');
 
-    const wfBox = await page.locator('[data-testid="waterfall-canvas"]').boundingBox();
-    const decBox = await page.locator('[data-testid="live-decodes-panel"]').boundingBox();
-    assert(wfBox && decBox, "waterfall or live decodes missing bounding box");
-    assert(wfBox.width > decBox.width, `expected waterfall (${wfBox.width}) wider than decodes (${decBox.width})`);
+    // 4. Launch FT8 Mode Console and verify full-viewport fit (zero outer overflow)
+    await page.click('[data-testid="launch-mode-ft8"]');
+    await page.waitForSelector('[data-testid="modern-ft8-console"]');
+    assert.match(page.url(), /#\/radio\/[^/]+\/mode\/ft8$/);
 
-    // Tune Dummy Rig to 20m (14.074 MHz) before starting 20x Demo Session
-    await page.selectOption('[data-testid="ft8-band-select"]', "14074000");
-    await page.waitForFunction(() => {
-      const lbl = document.querySelector('[data-testid="roster-channel-label"]');
-      return lbl && lbl.textContent && lbl.textContent.includes("14074000");
-    }, { timeout: 5000 });
+    const overflowCheck = await page.evaluate(() => ({
+      scrollH: document.documentElement.scrollHeight,
+      innerH: window.innerHeight,
+    }));
+    assert(
+      overflowCheck.scrollH <= overflowCheck.innerH + 2,
+      `Outer viewport overflowed (${overflowCheck.scrollH} > ${overflowCheck.innerH})`
+    );
 
-    // 4. Open Demo Mode popover and start 20x Demo Session
-    await page.click('[data-testid="demo-menu-toggle"]');
-    await page.selectOption('[data-testid="demo-scale-select"]', "20");
-    await page.click('[data-testid="start-demo-btn"]');
-    await page.waitForSelector('[data-testid="demo-banner"]', { timeout: 10000 });
+    // 5. Tune 20m, start 20x Demo Session, verify waterfall/roster/feed, complete a QSO
+    await page.selectOption('[data-testid="mft8-band-select"]', "20m");
+    await page.waitForFunction(
+      () => {
+        const el = document.querySelector('[data-testid="mft8-dial-freq"]');
+        return el && el.textContent && el.textContent.includes("14.074000");
+      },
+      { timeout: 5000 }
+    );
+
+    await page.click('[data-testid="mft8-demo-toggle"]');
+    await page.selectOption('[data-testid="mft8-demo-scale"]', "20");
+    await page.click('[data-testid="mft8-start-demo"]');
+    await page.waitForSelector('[data-testid="demo-banner"]', {
+      timeout: 10000,
+    });
     const bannerText = await page.textContent('[data-testid="demo-banner"]');
     assert.match(bannerText ?? "", /DEMO MODE ACTIVE/);
 
-    // 5. Verify AF input + waterfall click interaction
-    await page.fill('[data-testid="af-input"]', "1620");
-    await page.click('[data-testid="set-af-btn"]');
-    await page.waitForFunction(() => {
-      const el = document.querySelector('[data-testid="active-af-badge"]');
-      return el && el.textContent && el.textContent.includes("1620 Hz");
+    await page.waitForSelector('[data-testid="mft8-roster-row"]', {
+      timeout: 10000,
+    });
+    await page.waitForSelector('[data-testid="mft8-feed-row"]', {
+      timeout: 10000,
+    });
+    await page.waitForSelector('[data-testid="mft8-waterfall-canvas"]', {
+      timeout: 10000,
     });
 
-    await page.mouse.click(wfBox.x + wfBox.width * 0.4, wfBox.y + wfBox.height * 0.5);
-    await page.waitForFunction(() => {
-      const el = document.querySelector('[data-testid="active-af-badge"]');
-      return el && el.textContent && !el.textContent.includes("1620 Hz");
-    });
+    await page.click('[data-testid="mft8-roster-call-btn"]');
+    await page.waitForFunction(
+      () => {
+        const chip = document.querySelector('[data-testid="mft8-logged-chip"]');
+        const lbl =
+          document.querySelector('[data-testid="mft8-session-drawer-label"]')
+            ?.textContent ?? "";
+        return Boolean(chip) || /Logged This Session \([1-9]/.test(lbl);
+      },
+      { timeout: 15000 }
+    );
 
-    // 6. Verify Channel Roster populates with QQ* stations from SQLite, role badges, QRZ link, mi/km toggle & sorting
-    //    and confirm Live Decodes inserts cycle dividers across multiple 15s cycles
-    await page.waitForSelector('[data-testid="roster-row"]', { timeout: 10000 });
-    await page.waitForSelector('[data-testid="decode-cycle-divider"]', { timeout: 10000 });
-    const roleText = await page.textContent('[data-testid="roster-role-badge"]');
-    assert.match(roleText ?? "", /^(CALLER|HUNTER)$/);
-    const qrzHref = await page.getAttribute('[data-testid="roster-qrz-link"]', "href");
-    const qrzTarget = await page.getAttribute('[data-testid="roster-qrz-link"]', "target");
-    assert.match(qrzHref ?? "", /^https:\/\/www\.qrz\.com\/db\/QQ/);
-    assert.equal(qrzTarget, "_blank");
-
-    const unitBefore = await page.textContent('[data-testid="roster-unit-toggle"]');
-    assert.match(unitBefore ?? "", /mi/);
-    await page.click('[data-testid="roster-unit-toggle"]');
-    const unitAfter = await page.textContent('[data-testid="roster-unit-toggle"]');
-    assert.match(unitAfter ?? "", /km/);
-    await page.click('[data-testid="roster-sort-role"]');
-    await page.click('[data-testid="roster-sort-grid"]');
-    await page.click('[data-testid="roster-sort-distance"]');
-    await page.click('[data-testid="roster-sort-snr"]');
-
-    // 7. Verify SQLite channel switching: QSY to 40m -> empty roster -> QSY back to 20m -> 20m rows return
-    await page.selectOption('[data-testid="ft8-band-select"]', "7074000");
-    await page.waitForFunction(() => {
-      const lbl = document.querySelector('[data-testid="roster-channel-label"]');
-      const rows = document.querySelectorAll('[data-testid="roster-row"]');
-      return lbl && lbl.textContent && lbl.textContent.includes("7074000") && rows.length === 0;
-    }, { timeout: 5000 });
-
-    await page.selectOption('[data-testid="ft8-band-select"]', "14074000");
-    await page.waitForFunction(() => {
-      const lbl = document.querySelector('[data-testid="roster-channel-label"]');
-      const rows = document.querySelectorAll('[data-testid="roster-row"]');
-      return lbl && lbl.textContent && lbl.textContent.includes("14074000") && rows.length > 0;
-    }, { timeout: 5000 });
-
-    // 8. Pause TX temporarily while inspecting QSO Sequencer card fields, then Reply, verify RX/TX boxes & QRZ link,
-    //    resume TX and wait for full Hunter QSO completion in Demo Log
-    await page.click('[data-testid="tx-enable-toggle"]');
-    await page.waitForFunction(() => {
-      const btn = document.querySelector('[data-testid="tx-enable-toggle"]');
-      return btn && btn.textContent && btn.textContent.includes("MUTED");
-    }, { timeout: 5000 });
-
-    await page.click('[data-testid="roster-row"] button');
-    await page.waitForSelector('[data-testid="qso-card"]', { timeout: 5000 });
-
-    const qsoLastRx = await page.textContent('[data-testid="qso-last-rx-msg"]');
-    assert.match(qsoLastRx ?? "", /CQ QQ/);
-
-    const qsoTxMsg = await page.textContent('[data-testid="qso-tx-msg"]');
-    assert.match(qsoTxMsg ?? "", /^QQ\d[A-Z]+ QQ0DEMO /);
-    assert(!qsoTxMsg?.includes("Hz"), `TX message mixed AF into message string: ${qsoTxMsg}`);
-
-    const qsoTxAf = await page.textContent('[data-testid="qso-tx-af"]');
-    assert.match(qsoTxAf ?? "", /^AF \d+ Hz$/);
-
-    const qsoQrzHref = await page.getAttribute('[data-testid="qso-qrz-link"]', "href");
-    const qsoQrzTarget = await page.getAttribute('[data-testid="qso-qrz-link"]', "target");
-    assert.match(qsoQrzHref ?? "", /^https:\/\/www\.qrz\.com\/db\/QQ/);
-    assert.equal(qsoQrzTarget, "_blank");
-
-    await page.click('[data-testid="tx-enable-toggle"]');
-    await page.waitForFunction(() => {
-      const btn = document.querySelector('[data-testid="tx-enable-toggle"]');
-      return btn && btn.textContent && btn.textContent.includes("ENABLED");
-    }, { timeout: 5000 });
-
-    await page.click('[data-testid="call-cq-btn"]');
+    // 6. Verify Logbook & Demo Isolation + Mode column
     await page.click('[data-testid="nav-logbook"]');
-    await page.waitForSelector('[data-testid="push-qrz-btn"]', { timeout: 5000 });
-    await page.waitForSelector('[data-testid="qrz-settings-toggle"]', { timeout: 5000 });
+    await page.waitForSelector('[data-testid="push-qrz-btn"]', {
+      timeout: 5000,
+    });
+    await page.waitForSelector('[data-testid="qrz-settings-toggle"]', {
+      timeout: 5000,
+    });
     await page.click('[data-testid="tab-demo-log"]');
-    await page.waitForSelector('[data-testid="demo-qso-row"]', { timeout: 15000 });
+    await page.waitForSelector('[data-testid="demo-qso-row"]', {
+      timeout: 15000,
+    });
     const demoRowText = await page.textContent('[data-testid="demo-qso-row"]');
     assert.match(demoRowText ?? "", /QQ0DEMO/);
+    assert.match(demoRowText ?? "", /FT8/);
     assert.match(demoRowText ?? "", /QQ\d/);
 
-    // 9. Confirm ADIF export and QRZ queue strictly exclude demo QSOs
     const adifRes = await fetch(`${baseUrl}/api/v1/qsos/export.adi`);
     assert.equal(adifRes.status, 200);
     const adifText = await adifRes.text();
@@ -243,17 +244,43 @@ async function main() {
     const qrzRes = await fetch(`${baseUrl}/api/v1/qrz/status`);
     assert.equal(qrzRes.status, 200);
     const qrzJson = await qrzRes.json();
-    assert.equal(qrzJson.pending_count, 0, "Demo QSO leaked into QRZ pending count");
+    assert.equal(
+      qrzJson.pending_count,
+      0,
+      "Demo QSO leaked into QRZ pending count"
+    );
     assert.equal(qrzJson.failed_count, 0);
     assert.equal(qrzJson.synced_count, 0);
 
-    // 10. Return to FT8 Operation and stop demo session cleanly
-    await page.click('[data-testid="nav-setup"]');
-    await page.click('[data-testid^="open-radio-ft8-"]');
-    await page.click('[data-testid="stop-session-btn"]');
-    await page.waitForSelector('[data-testid="demo-banner"]', { state: "detached", timeout: 10000 });
+    // 7. Return to Splash, verify active-session shortcut jumps back into FT8, then stop session
+    await page.click('[data-testid="nav-radios"]');
+    await page.waitForSelector('[data-testid^="resume-mode-ft8-"]', {
+      timeout: 5000,
+    });
+    await page.click('[data-testid^="resume-mode-ft8-"]');
+    await page.waitForSelector('[data-testid="modern-ft8-console"]', {
+      timeout: 5000,
+    });
 
-    assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors.join("; ")}`);
+    await page.click('[data-testid="mft8-stop-session"]');
+    await page.waitForSelector('[data-testid="demo-banner"]', {
+      state: "detached",
+      timeout: 10000,
+    });
+
+    // 8. Toggle Events overlay open & closed inside FT8 Mode Console
+    await page.click('[data-testid="toggle-events-btn"]');
+    await page.waitForSelector('[data-testid="event-stream-drawer"]');
+    await page.click('[data-testid="event-stream-drawer-close"]');
+    await page.waitForSelector('[data-testid="event-stream-drawer"]', {
+      state: "detached",
+    });
+
+    assert.deepEqual(
+      consoleErrors,
+      [],
+      `Console errors: ${consoleErrors.join("; ")}`
+    );
     assert.deepEqual(pageErrors, [], `Page errors: ${pageErrors.join("; ")}`);
     console.log("PLAYWRIGHT_SMOKE_OK", { demoRowText: demoRowText?.trim() });
   } finally {

@@ -154,17 +154,17 @@ async function main() {
       return card && card.textContent && card.textContent.includes("READY");
     });
 
-    // Open FT8 Operation first to record baseline & verify zero CSS leakage
-    await page.click('[data-testid^="open-radio-ft8-"]');
-    await page.waitForSelector('[data-testid="ft8-console"]');
-    const legacyShellCheck = await page.evaluate(() => {
+    // Open Radio Config Hub first to record baseline & verify zero CSS leakage
+    await page.click('[data-testid^="open-radio-config-"]');
+    await page.waitForSelector('[data-testid="radio-config-page"]');
+    const configShellCheck = await page.evaluate(() => {
       const shell = document.querySelector(".app-shell");
       return shell ? shell.classList.contains("app-shell--modern-ft8") : true;
     });
-    assert.equal(legacyShellCheck, false);
+    assert.equal(configShellCheck, false);
 
-    // 2. Switch to Modern FT8 UI tab
-    await page.click('[data-testid="tab-radio-modern-ft8"]');
+    // 2. Launch FT8 / FT4 Mode Console from Mode Launcher
+    await page.click('[data-testid="launch-mode-ft8"]');
     await page.waitForSelector('[data-testid="modern-ft8-console"]');
 
     // Single shared WS check & layout fit check (no outer double scrollbars)
@@ -220,21 +220,21 @@ async function main() {
     assert.equal(persistedLeft, true, "Flip Feed state did not persist in localStorage");
     await page.click('[data-testid="mft8-flip-feed"]');
 
-    // Tab round-trip check (Modern <-> Legacy FT8 <-> Modern) preserves single WS & zero CSS leakage
-    await page.click('[data-testid="tab-radio-ft8"]');
-    await page.waitForSelector('[data-testid="ft8-console"]');
-    const afterSwitchLegacy = await page.evaluate(() => ({
+    // Route round-trip check (FT8 Mode <-> Radio Config <-> FT8 Mode) preserves single WS & zero CSS leakage
+    await page.click('[data-testid="crumb-radio-config"]');
+    await page.waitForSelector('[data-testid="radio-config-page"]');
+    const afterSwitchConfig = await page.evaluate(() => ({
       wsCount: window.__wsCount,
       hasModernClass: document
         .querySelector(".app-shell")
         ?.classList.contains("app-shell--modern-ft8"),
       hasModernRoot: Boolean(document.querySelector(".modern-ft8-root")),
     }));
-    assert.equal(afterSwitchLegacy.wsCount, 1);
-    assert.equal(afterSwitchLegacy.hasModernClass, false);
-    assert.equal(afterSwitchLegacy.hasModernRoot, false);
+    assert.equal(afterSwitchConfig.wsCount, 1);
+    assert.equal(afterSwitchConfig.hasModernClass, false);
+    assert.equal(afterSwitchConfig.hasModernRoot, false);
 
-    await page.click('[data-testid="tab-radio-modern-ft8"]');
+    await page.click('[data-testid="launch-mode-ft8"]');
     await page.waitForSelector('[data-testid="modern-ft8-console"]');
     assert.equal(await page.evaluate(() => window.__wsCount), 1);
 

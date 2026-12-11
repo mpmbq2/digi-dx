@@ -1,4 +1,10 @@
-export const FT8_BAND_PRESETS: Array<{ band: string; hz: number; mhz: string }> = [
+import type {
+  AudioDeviceSummary,
+  RadioSummary,
+  UsbInventoryEntry,
+} from "../types";
+
+export const BAND_PRESETS: Array<{ band: string; hz: number; mhz: string }> = [
   { band: "160m", hz: 1_840_000, mhz: "1.840" },
   { band: "80m", hz: 3_573_000, mhz: "3.573" },
   { band: "60m", hz: 5_357_000, mhz: "5.357" },
@@ -16,6 +22,46 @@ export const FT8_BAND_PRESETS: Array<{ band: string; hz: number; mhz: string }> 
 export const POPULAR_MODEL_IDS = [1, 2016, 2031, 3073, 3085, 1035, 1042, 2045];
 
 export const BAUD_RATES = [4800, 9600, 19200, 38400, 57600, 115200];
+
+export function suggestModelForUsb(usb: UsbInventoryEntry): number {
+  const hint = `${usb.os_path} ${usb.usb_serial ?? ""} ${usb.product ?? ""}`.toUpperCase();
+  if (hint.includes("7300")) return 3073;
+  if (hint.includes("705")) return 3085;
+  if (hint.includes("570")) return 2016;
+  if (hint.includes("590")) return 2031;
+  if (hint.includes("991")) return 1035;
+  return 2016;
+}
+
+export interface AudioBindingStatus {
+  status: "connected" | "unplugged" | "unassigned";
+  label: string;
+}
+
+export function resolveAudioBinding(
+  radio: RadioSummary,
+  audioDevices: AudioDeviceSummary[]
+): AudioBindingStatus {
+  const uid = radio.profile.audio_device_uid?.trim();
+  const savedName = radio.profile.audio_device_name?.trim();
+  if (!uid) {
+    return {
+      status: "unassigned",
+      label: "Unassigned (Demo only)",
+    };
+  }
+  const matched = audioDevices.find((d) => d.device_uid === uid);
+  if (matched) {
+    return {
+      status: "connected",
+      label: matched.name,
+    };
+  }
+  return {
+    status: "unplugged",
+    label: savedName ? `${savedName} (Unplugged)` : `${uid} (Unplugged)`,
+  };
+}
 
 export function formatLifecycleLabel(state: string): string {
   switch (state) {
