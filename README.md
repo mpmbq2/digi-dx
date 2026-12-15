@@ -17,10 +17,7 @@ brew services start digi-dx
 
 Then open **<http://127.0.0.1:8788>** in Safari, Chrome, or Firefox.
 
-- **Optional (full weak-signal sensitivity):** install WSJT-X so Digi-Dx can use `jt9` (without it, Digi-Dx uses its built-in `ft8_lib` decoder):
-  ```bash
-  brew install --cask wsjtx
-  ```
+- **Built-in FT8 & FT4 decoding:** Digi-Dx bundles its high-sensitivity pure-Rust FT8/FT4 decoder engine out of the box (with embedded `ft8_lib` fallback and optional support for an existing WSJT-X `jt9` installation switchable from the UI).
 - **Microphone permission:** macOS treats USB radio soundcards as microphones. If RX audio looks silent on first run, run `digi-dx preflight --probe-audio` and approve access under **System Settings → Privacy & Security → Microphone**.
 - **Upgrade later:**
   ```bash
@@ -45,14 +42,11 @@ Supports 64-bit Raspberry Pi OS (Pi 4 / Pi 5), Ubuntu, Debian, Fedora, and Arch 
 curl -fsSL https://raw.githubusercontent.com/mpmbq2/digi-dx/main/scripts/install.sh | bash
 ```
 
-This downloads the prebuilt binary, installs Hamlib (`rigctld`) and `wsjtx` (`jt9`), sets up USB serial/audio permissions (`udev`), and starts the `digi-dx` `systemd` service automatically.
+This installs Digi-Dx (with its default FT8/FT4 decoder), installs Hamlib (`rigctld`), sets up USB serial/audio permissions (`udev`), and starts the `digi-dx` `systemd` service automatically.
 
 > **Tip:** You don't need to use a browser on the Raspberry Pi. Open **`http://<pi-hostname>.local:8788`** (or `http://<pi-ip>:8788`) from your Mac, PC, tablet, or phone on the same network.
 
-- **Skip `wsjtx` (~150 MB Qt packages) on a headless Pi** (uses the built-in `ft8_lib` decoder):
-  ```bash
-  curl -fsSL https://raw.githubusercontent.com/mpmbq2/digi-dx/main/scripts/install.sh | bash -s -- --no-jt9
-  ```
+- **Optional WSJT-X `jt9` decoder:** if you separately install `wsjtx` (`jt9`), Digi-Dx lets you switch between `ftxr` (default), `jt9`, and embedded `ft8_lib` right from the UI.
 - **Check status / logs:**
   ```bash
   sudo systemctl status digi-dx
@@ -76,7 +70,7 @@ Only needed if you are hacking on Digi-Dx itself.
   sudo apt update
   sudo apt install -y \
     build-essential pkg-config libasound2-dev \
-    libhamlib-utils wsjtx curl git
+    libhamlib-utils curl git
   ```
 - **macOS (Homebrew):**
   ```bash
@@ -93,7 +87,7 @@ make ui-deps
 make build
 ```
 
-This compiles the frontend into `ui/dist/` and embeds it into the single release binary at `target/release/digi-dx`.
+This compiles the frontend into `ui/dist/`, embeds it into `target/release/digi-dx`, and fetches the prebuilt `ftxr-modem` binary next to it (`target/release/ftxr-modem`; pass `SKIP_FTXR=1` to skip). For day-to-day dev runs (`make run` / `make preflight` / `make test`), `ftxr-modem` is fetched automatically into `target/debug/ftxr-modem`.
 
 ### 3. Verify & Run
 
@@ -116,3 +110,8 @@ Or install your locally built binary as a native service:
 - [`docs/architecture.md`](docs/architecture.md) — System architecture
 - [`docs/deployment-and-deps.md`](docs/deployment-and-deps.md) — Deployment & dependency notes
 - [`docs/legacy-domain-notes.md`](docs/legacy-domain-notes.md) — Radio, CAT/Hamlib, audio/DSP, and FT8 domain notes
+
+## License
+
+- **Digi-Dx daemon & web UI:** [`MIT`](LICENSE)
+- **Bundled default FT8/FT4 DSP sidecar (`ftxr-modem`):** `GPL-3.0-only` (executed as a standalone worker binary over stdio IPC; license, notices, and corresponding source archive are included alongside Digi-Dx release packages).
