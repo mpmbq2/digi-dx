@@ -466,6 +466,8 @@ fn locate_test_ftxr_bin() -> Option<PathBuf> {
     }
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     for rel in [
+        "target/debug/ftxr-modem",
+        "target/release/ftxr-modem",
         "../ftxr-modem/target/release/ftxr-modem",
         "../ftxr-modem/target/debug/ftxr-modem",
     ] {

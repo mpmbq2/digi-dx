@@ -87,7 +87,7 @@ make ui-deps
 make build
 ```
 
-This compiles the frontend into `ui/dist/` and embeds it into the single release binary at `target/release/digi-dx`.
+This compiles the frontend into `ui/dist/`, embeds it into `target/release/digi-dx`, and fetches the prebuilt `ftxr-modem` binary next to it (`target/release/ftxr-modem`; pass `SKIP_FTXR=1` to skip). For day-to-day dev runs (`make run` / `make preflight` / `make test`), `ftxr-modem` is fetched automatically into `target/debug/ftxr-modem`.
 
 ### 3. Verify & Run
 
